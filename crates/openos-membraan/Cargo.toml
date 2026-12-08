@@ -1,0 +1,20 @@
+[package]
+name = "openos-membraan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+openos-kern.workspace = true
+chrono.workspace = true
+crc32fast.workspace = true
+hex.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
