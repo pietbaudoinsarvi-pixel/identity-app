@@ -31,7 +31,8 @@ const INDEX_HTML_TMPL: &str = include_str!("../ui/index.html");
 const STYLE_CSS: &str = include_str!("../ui/style.css");
 const APP_JS: &str = include_str!("../ui/app.js");
 
-const CSP_HEADER: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+const CSP_HEADER: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; form-action 'none'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+const PREVIEW_CSP_HEADER: &str = "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'";
 
 #[derive(Debug, Clone, Serialize)]
 struct LiveGebeurtenis {
@@ -46,6 +47,7 @@ pub struct ServerState {
     pub port: u16,
     beleid_tx: broadcast::Sender<LiveGebeurtenis>,
     partitie_tx: RwLock<BTreeMap<PartitieId, broadcast::Sender<LiveGebeurtenis>>>,
+    voorvertoningen: RwLock<BTreeMap<String, String>>,
 }
 
 impl ServerState {
@@ -58,7 +60,25 @@ impl ServerState {
             port,
             beleid_tx,
             partitie_tx: RwLock::new(BTreeMap::new()),
+            voorvertoningen: RwLock::new(BTreeMap::new()),
         })
+    }
+
+    fn bewaar_voorvertoning(&self, html: String) -> String {
+        let id = Uuid::new_v4().simple().to_string();
+        let mut map = self
+            .voorvertoningen
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        while map.len() >= 32 {
+            if let Some(eerste) = map.keys().next().cloned() {
+                map.remove(&eerste);
+            } else {
+                break;
+            }
+        }
+        map.insert(id.clone(), html);
+        id
     }
 
     fn kanaal_voor(&self, p: &PartitieId) -> broadcast::Sender<LiveGebeurtenis> {
@@ -111,6 +131,8 @@ pub fn bouw_router(state: Arc<ServerState>) -> Router {
         .route("/v1/atomen/{id}/redo", post(post_redo))
         .route("/v1/atomen/{id}/ab", get(get_ab))
         .route("/v1/atomen/{id}/uitbrengen", post(post_uitbrengen))
+        .route("/v1/spore", post(post_spore))
+        .route("/v1/voorvertoning/{id}", get(get_voorvertoning))
         .route("/v1/stop", post(post_stop))
         .route("/v1/beleid/beschermde-week", post(post_beschermde_week))
         .route("/v1/events", get(ws_events))
@@ -660,6 +682,14 @@ async fn post_uitbrengen(
     } else {
         None
     };
+    let preview_id = if gegevens.artefact.mime_type.starts_with("text/html")
+        && gegevens.artefact.bytes.len() <= 512 * 1024
+        && let Ok(html) = String::from_utf8(gegevens.artefact.bytes.clone())
+    {
+        Some(state.bewaar_voorvertoning(html))
+    } else {
+        None
+    };
     Ok(sec_headers(
         Json(json!({
             "vrijgave": soort_vrijgave,
@@ -673,9 +703,107 @@ async fn post_uitbrengen(
             "bytes_len": gegevens.artefact.bytes.len(),
             "bytes_b64": base64_encode(&gegevens.artefact.bytes),
             "tekst": tekst_voorbeeld,
+            "preview_id": preview_id,
         }))
         .into_response(),
     ))
+}
+
+fn breuk_tekst(b: &openos_kern::Breuk) -> &str {
+    match b {
+        openos_kern::Breuk::BeweegtZonderOorzaak(s)
+        | openos_kern::Breuk::KostInSchaduw(s)
+        | openos_kern::Breuk::UitgangDuurderDanIngang(s)
+        | openos_kern::Breuk::NeeKleinerDanJa(s)
+        | openos_kern::Breuk::MeerdereBrandpunten(s)
+        | openos_kern::Breuk::SchijnOfTeller(s) => s.as_str(),
+    }
+}
+
+async fn post_spore(
+    State(state): State<Arc<ServerState>>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    check_host(&headers, state.port)?;
+    check_origin(&headers, state.port)?;
+    check_token(&headers, &state.token)?;
+    let _ = zicht_uit_headers(&headers)?;
+    if state.opslag.beleid_stand(Utc::now().timestamp_micros()).stop {
+        return Err(fout_json(
+            StatusCode::LOCKED,
+            "STOP is actief: er wordt geen uitgaande kaart gemaakt.",
+        ));
+    }
+    let model: openos_kern::ShareModel = serde_json::from_slice(&body)
+        .map_err(|_| fout_json(StatusCode::BAD_REQUEST, "Ongeldige kaartinvoer."))?;
+    let pakket = openos_kern::bouw_spore_pakket(model).map_err(|breuken| {
+        let lijst: Vec<&str> = breuken.iter().map(breuk_tekst).collect();
+        fout_json(
+            StatusCode::BAD_REQUEST,
+            &format!("Kaart niet door handproof: {}", lijst.join(" ")),
+        )
+    })?;
+    let slug: String = pakket
+        .model
+        .titel
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .take(48)
+        .collect();
+    let slug = slug.trim_matches('-');
+    let bestandsnaam = if slug.is_empty() {
+        "kaart.html".to_string()
+    } else {
+        format!("kaart-{slug}.html")
+    };
+    let preview_id = state.bewaar_voorvertoning(pakket.view_html.clone());
+    Ok(sec_headers(
+        Json(json!({
+            "bestandsnaam": bestandsnaam,
+            "view_html": pakket.view_html,
+            "preview_id": preview_id,
+            "seal": pakket.seal,
+            "reflex": pakket.reflex,
+        }))
+        .into_response(),
+    ))
+}
+
+async fn get_voorvertoning(
+    State(state): State<Arc<ServerState>>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    check_host(&headers, state.port)?;
+    let html = state
+        .voorvertoningen
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| fout_json(StatusCode::NOT_FOUND, "Voorvertoning niet gevonden."))?;
+    let mut resp = Html(html).into_response();
+    let h = resp.headers_mut();
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(PREVIEW_CSP_HEADER),
+    );
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    Ok(resp)
 }
 
 #[derive(Deserialize)]

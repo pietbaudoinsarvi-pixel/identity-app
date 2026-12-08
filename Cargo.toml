@@ -6,6 +6,7 @@ members = [
     "crates/openos-domeinen",
     "crates/openos-server",
     "crates/openos-cli",
+    "crates/openos-desktop",
 ]
 
 [workspace.package]

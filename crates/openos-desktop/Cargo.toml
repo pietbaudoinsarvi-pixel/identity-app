@@ -1,0 +1,19 @@
+[package]
+name = "openos-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OpenOS native cross-platform desktop app (Tauri 2)"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+openos-kern = { workspace = true }
+openos-membraan = { workspace = true }
+openos-domeinen = { workspace = true }
+openos-server = { workspace = true }
+axum = { workspace = true }
+tauri = { version = "2", features = [] }
+tokio = { workspace = true }
+serde_json = { workspace = true }

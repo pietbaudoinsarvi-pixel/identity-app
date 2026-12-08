@@ -14,7 +14,7 @@ use std::time::Instant;
 #[command(
     name = "openos",
     version,
-    about = "OpenOS: een holografisch Rust-werkvlak voor alle 12 domeinen van Piet"
+    about = "OpenOS: een cross-platform Rust-werkvlak voor alle apps van Piet, met handproof en Concrete Spore-artefacten"
 )]
 struct Cli {
     /// Eigen datamap voor OpenOS (nooit in een bestaande projectrepo).

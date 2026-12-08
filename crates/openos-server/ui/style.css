@@ -318,8 +318,8 @@ body[data-mode="stilte"] #dagstaat-strook {
   text-transform: uppercase;
   color: var(--muted);
 }
-.veld-groep input, .veld-groep textarea {
-  background: transparent;
+.veld-groep input, .veld-groep textarea, .veld-groep select {
+  background: var(--surface);
   border: 1px solid var(--line);
   color: var(--fg);
   padding: 7px 9px;
@@ -361,6 +361,24 @@ body[data-mode="stilte"] #dagstaat-strook {
 }
 
 .audio-speler { width: 100%; margin-top: 6px; }
+
+.html-voorvertoning {
+  width: 100%;
+  min-height: 420px;
+  border: 1px solid var(--line);
+  background: #f7f5f0;
+  display: block;
+  margin-top: 8px;
+}
+
+.knop-gelijk {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.knop-gelijk .knop {
+  justify-content: center;
+}
 
 @media (max-width: 680px) {
   .rand .etiket { opacity: 0.65; font-size: 10px; }

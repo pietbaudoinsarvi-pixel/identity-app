@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "default",
+  "description": "Minimale OpenOS desktop-rechten (lokaal venster, nul externe netwerktoegang vereist).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

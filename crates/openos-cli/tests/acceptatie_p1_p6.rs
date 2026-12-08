@@ -95,7 +95,7 @@ fn p5_dertiende_soort_en_keten_over_verre_domeinen() {
     let dir = tempdir().unwrap();
     let mut reg = reg_12();
     reg.registreer(Arc::new(ProefSoort13));
-    assert_eq!(reg.aantal(), 13);
+    assert_eq!(reg.aantal(), 17);
 
     let ops = OpenOSOpslag::open(dir.path(), reg).unwrap();
     let prive = Zicht::prive_basis();
@@ -338,13 +338,17 @@ fn p2_alle_12_domeinen_overleven_herstart() {
     let polder = Zicht::muur("poldermarketing").unwrap();
 
     let ops = OpenOSOpslag::open(dir.path(), reg_12()).unwrap();
-    assert_eq!(ops.register().aantal(), 12);
+    assert_eq!(ops.register().aantal(), 16);
 
     let gevallen: Vec<(&str, PartitieId, Value, bool)> = vec![
         ("substrate", PartitieId::Eigen, json!({"titel":"Sub","maten":[{"bron":"a","waarde":"4 cm"},{"bron":"b","waarde":"40 mm"}]}), false),
         ("agents", PartitieId::Eigen, json!({"titel":"Agent","tekst":"Kort helder bericht zonder fouten.","naar_buiten":false}), false),
         ("mnemos", PartitieId::Eigen, json!({"titel":"Brein","tekst":"Een huis staat stevig.","status":"aanvaard"}), false),
         ("leesfeed", PartitieId::Eigen, json!({"titel":"Feed","tekst":"Rustig signaal vandaag"}), false),
+        ("leeslamp", PartitieId::Eigen, json!({"titel":"Het Boek","auteur":"Piet","formaat":"md","thema":"sepia","voortgang_pct":25.0,"inhoud":"Eerste hoofdstuk in alle rust."}), false),
+        ("fightloop", PartitieId::Eigen, json!({"tekst":"sparring 45m rpe 8 5 rondes"}), false),
+        ("taal", PartitieId::Eigen, json!("underquiet"), false),
+        ("wanneertje", PartitieId::Eigen, json!({"titel":"Koffie","plek":"Zaltbommel","opties":["Vrijdag 10:00","Zaterdag 14:00"]}), false),
         ("offerte", PartitieId::muur("poldermarketing").unwrap(), json!({"titel":"Off","klant":"K","merk":"poldermarketing","regels":[{"omschrijving":"Werk","aantal":1,"prijs_cent":1000}]}), true),
         ("kunst", PartitieId::Eigen, json!({"titel":"Expo","taal":"nl","peildatum":"2026-12-08","werken":[{"titel_nl":"Licht","titel_en":"Light","maker":"PxB","jaar":2026,"credit":"Foto PxB","toestemming":true,"geldig_tot":"2027-12-31","bijschrift_nl":"Helder","bijschrift_en":"Clear"}]}), false),
         ("nada", PartitieId::Eigen, json!({"titel":"Klank","sa_hz":240.0,"verhouding":[3,2],"duur_ms":200,"solo_sinus":true}), false),
@@ -550,6 +554,37 @@ async fn p1_en_utf8_http_server_beveiliging() {
     .await;
     assert_eq!(muur_kosmos.0, 200);
     assert!(!muur_kosmos.1.contains("weekbudget"));
+
+    // Concrete Spore-artefact via POST /v1/spore: geldig voorstel slaagt, eenzijdige keuze geweigerd door handproof
+    let spore_ok = http_post(
+        addr,
+        "/v1/spore",
+        &[
+            ("Host", &addr.to_string()),
+            ("Origin", &origin),
+            ("X-OpenOS-Token", &token),
+            ("Content-Type", "application/json"),
+        ],
+        r#"{"soort":"meerwerkkaart","titel":"Houtrot dorpel","vraag_of_besluit":"Direct herstellen voor EUR 480?","afzender_naam":"Jan","ontvanger_naam":"Petra","datum":"2026-12-08","feiten":["Houtrot gevonden"],"onzekerheden":["Bij uitstel blijft kozijn open"],"varianten":[{"id":"v1","naam":"Herstel","omschrijving":"Direct herstellen","bedrag_cent":48000,"doorlooptijd":"+1 dag","gevolg_bij_uitstel":"Blijft open"}],"acties":[{"id":"akkoord","label":"Akkoord","aard":"akkoord"},{"id":"uitstel","label":"Uitstellen","aard":"uitstel"}],"reflex_regel":"keuze_totaal","vorige_hash":null}"#,
+    )
+    .await;
+    assert_eq!(spore_ok.0, 200, "body={}", spore_ok.1);
+    assert!(spore_ok.1.contains("pakket_hash"));
+    assert!(spore_ok.1.contains("Gebruik dit format"));
+
+    let spore_bad = http_post(
+        addr,
+        "/v1/spore",
+        &[
+            ("Host", &addr.to_string()),
+            ("Origin", &origin),
+            ("X-OpenOS-Token", &token),
+            ("Content-Type", "application/json"),
+        ],
+        r#"{"soort":"meerwerkkaart","titel":"Eenzijdig","vraag_of_besluit":"Teken nu?","afzender_naam":"Jan","ontvanger_naam":"Petra","datum":"2026-12-08","feiten":["Feit"],"onzekerheden":[],"varianten":[],"acties":[{"id":"akkoord","label":"Akkoord","aard":"akkoord"}],"reflex_regel":null,"vorige_hash":null}"#,
+    )
+    .await;
+    assert_eq!(spore_bad.0, 400, "body={}", spore_bad.1);
 
     handle.abort();
 }

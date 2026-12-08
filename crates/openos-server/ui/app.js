@@ -1151,6 +1151,173 @@
     zoekInp.focus();
   }
 
+  function lokaleDatumIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const dag = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${dag}`;
+  }
+
+  function openSporeBouwer() {
+    openPaneelKop(
+      state.kosmos?.wortel,
+      "Concrete Spore-kaart",
+      "Zelfstandige offline kaart zonder account, getoetst door handproof"
+    );
+    clearNode(elPaneelInhoud);
+
+    const form = el("form");
+    const maakVeld = (label, id, placeholder, isArea, startWaarde) => {
+      const grp = el("div", "veld-groep");
+      const lbl = el("label", "", label);
+      lbl.htmlFor = id;
+      const inp = el(isArea ? "textarea" : "input");
+      inp.id = id;
+      inp.placeholder = placeholder;
+      if (startWaarde) inp.value = startWaarde;
+      grp.append(lbl, inp);
+      return { grp, inp };
+    };
+
+    const grpSoort = el("div", "veld-groep");
+    const lblSoort = el("label", "", "Kaartsoort");
+    lblSoort.htmlFor = "spore-soort";
+    const selSoort = el("select");
+    selSoort.id = "spore-soort";
+    for (const [val, txt] of [
+      ["meerwerkkaart", "Meerwerkkaart"],
+      ["variant_offerte", "Variant-offerte"],
+      ["overdrachtskaartje", "Overdrachtskaartje"],
+      ["besliskaart", "Besliskaart"],
+      ["wanneertje", "Wanneertje"],
+    ]) {
+      const o = el("option", "", txt);
+      o.value = val;
+      selSoort.appendChild(o);
+    }
+    grpSoort.append(lblSoort, selSoort);
+
+    const fTitel = maakVeld("Titel", "spore-titel", "Bijv. Houtrot linker onderdorpel", false);
+    const fVraag = maakVeld(
+      "Vraag of besluit (eerste scherm)",
+      "spore-vraag",
+      "Bijv. Herstellen we de dorpel meteen mee voor EUR 480 incl. btw?",
+      true
+    );
+    const fVan = maakVeld("Afzender", "spore-van", "Jouw naam", false);
+    const fVoor = maakVeld("Ontvanger", "spore-voor", "Naam van ontvanger", false);
+    const fDatum = maakVeld("Datum", "spore-datum", "JJJJ-MM-DD", false, lokaleDatumIso());
+    const fFeiten = maakVeld(
+      "Feiten (een per regel)",
+      "spore-feiten",
+      "Bijv. Houtrot ontdekt achter de linker onderdorpel.",
+      true
+    );
+    const fOnzeker = maakVeld(
+      "Onzekerheden of gevolgen bij uitstel (een per regel)",
+      "spore-onzeker",
+      "Bijv. Bij uitstel werken we dit kozijn voorlopig niet af.",
+      true
+    );
+    const fVarNaam = maakVeld("Optie of variant (optioneel)", "spore-v1-naam", "Bijv. Direct herstellen", false);
+    const fVarCent = maakVeld("Bedrag in hele centen (optioneel, bijv. 48000)", "spore-v1-cent", "Leeg laten als geen bedrag", false);
+    const fVarTijd = maakVeld("Doorlooptijd (optioneel)", "spore-v1-tijd", "Bijv. +1 werkdag", false);
+    const fVarGevolg = maakVeld("Gevolg bij uitstel (optioneel)", "spore-v1-gevolg", "Bijv. Kozijn blijft tijdelijk onafgewerkt", false);
+
+    const knoppen = el("div", "knop-gelijk");
+    const btnBouw = el("button", "knop", "Bouw en toets kaart");
+    btnBouw.type = "submit";
+    const btnSluit = el("button", "knop", "Sluiten");
+    btnSluit.type = "button";
+    btnSluit.onclick = sluitPaneel;
+    knoppen.append(btnBouw, btnSluit);
+
+    const uitVak = el("div");
+    form.append(
+      grpSoort,
+      fTitel.grp,
+      fVraag.grp,
+      fVan.grp,
+      fVoor.grp,
+      fDatum.grp,
+      fFeiten.grp,
+      fOnzeker.grp,
+      fVarNaam.grp,
+      fVarCent.grp,
+      fVarTijd.grp,
+      fVarGevolg.grp,
+      knoppen
+    );
+
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      clearNode(uitVak);
+      const regels = (s) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      const centVal = fVarCent.inp.value.trim();
+      let bedragCent = null;
+      if (centVal !== "") {
+        if (!/^\d+$/.test(centVal)) {
+          uitVak.appendChild(el("div", "veld-fout", "Vul hele centen zonder komma of minteken in (bijv. 48000), of laat leeg."));
+          return;
+        }
+        bedragCent = Number(centVal);
+      }
+      const varNaam = fVarNaam.inp.value.trim();
+      const varianten = varNaam
+        ? [
+            {
+              id: "v1",
+              naam: varNaam,
+              omschrijving: fVraag.inp.value.trim(),
+              bedrag_cent: bedragCent,
+              doorlooptijd: fVarTijd.inp.value.trim(),
+              gevolg_bij_uitstel: fVarGevolg.inp.value.trim(),
+            },
+          ]
+        : [];
+      const model = {
+        soort: selSoort.value,
+        titel: fTitel.inp.value.trim(),
+        vraag_of_besluit: fVraag.inp.value.trim(),
+        afzender_naam: fVan.inp.value.trim(),
+        ontvanger_naam: fVoor.inp.value.trim(),
+        datum: fDatum.inp.value.trim(),
+        feiten: regels(fFeiten.inp.value),
+        onzekerheden: regels(fOnzeker.inp.value),
+        varianten,
+        acties: [
+          { id: "akkoord", label: "Akkoord", aard: "akkoord" },
+          { id: "uitstel", label: "Uitstellen", aard: "uitstel" },
+          { id: "vraag", label: "Ik heb een vraag", aard: "vraag" },
+        ],
+        reflex_regel: varianten.length ? "keuze_totaal" : null,
+        vorige_hash: null,
+      };
+      try {
+        const res = await api("POST", "/v1/spore", model);
+        const blob = new Blob([res.view_html], { type: "text/html; charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        uitVak.appendChild(el("div", "sectie-kop", `Handproof geslaagd · hash ${res.seal.pakket_hash.slice(0, 12)}`));
+        const dl = el("a", "knop", `Download ${res.bestandsnaam}`);
+        dl.href = url;
+        dl.download = res.bestandsnaam;
+        uitVak.appendChild(dl);
+        if (res.preview_id) {
+          const frame = el("iframe", "html-voorvertoning");
+          frame.setAttribute("sandbox", "allow-scripts");
+          frame.title = res.bestandsnaam;
+          frame.src = `/v1/voorvertoning/${encodeURIComponent(res.preview_id)}`;
+          uitVak.appendChild(frame);
+        }
+      } catch (e) {
+        uitVak.appendChild(el("div", "veld-fout", e.message));
+      }
+    };
+
+    elPaneelInhoud.append(form, uitVak);
+  }
+
   async function voerUitbrengenUit(spoorId) {
     const vak = document.getElementById("detail-actie-vak") || elPaneelInhoud;
     clearNode(vak);
@@ -1186,6 +1353,13 @@
           img.alt = uit.bestandsnaam;
           img.src = url;
           vak.appendChild(img);
+        } else if (uit.mime_type && uit.mime_type.startsWith("text/html") && uit.preview_id) {
+          // Geisoleerde voorvertoning via eigen sandbox-CSP route (opaque origin, geen toegang tot OpenOS-token)
+          const frame = el("iframe", "html-voorvertoning");
+          frame.setAttribute("sandbox", "allow-scripts");
+          frame.title = uit.bestandsnaam;
+          frame.src = `/v1/voorvertoning/${encodeURIComponent(uit.preview_id)}`;
+          vak.appendChild(frame);
         } else if (uit.tekst) {
           vak.appendChild(el("pre", "voorvertoning", uit.tekst));
         }
@@ -1284,6 +1458,11 @@
             return;
           }
           fluister("Ongeldige Muur-scope (gebruik letters, cijfers, - of _).");
+          return;
+        }
+        if (low === "spore" || low === "kaart" || low === "meerwerk") {
+          elInvoer.value = "";
+          openSporeBouwer();
           return;
         }
         const match = state.soorten.find(
