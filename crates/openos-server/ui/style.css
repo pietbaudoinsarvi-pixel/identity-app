@@ -1,21 +1,25 @@
 :root {
-  --bg: #06070a;
+  --bg: #05060a;
   --fg: #ece6dc;
-  --muted: rgba(236, 230, 220, 0.56);
-  --line: rgba(236, 230, 220, 0.22);
-  --line-strong: rgba(236, 230, 220, 0.64);
-  --surface: rgba(11, 13, 18, 0.95);
+  --accent: #f5d68f;
+  --accent-soft: rgba(245, 214, 143, 0.22);
+  --muted: rgba(236, 230, 220, 0.58);
+  --line: rgba(236, 230, 220, 0.2);
+  --line-strong: rgba(245, 214, 143, 0.68);
+  --surface: rgba(9, 11, 16, 0.96);
   --surface-soft: rgba(236, 230, 220, 0.04);
 }
 
 body[data-theme="dag"] {
   --bg: #f5f2eb;
-  --fg: #111318;
-  --muted: rgba(17, 19, 24, 0.56);
-  --line: rgba(17, 19, 24, 0.2);
-  --line-strong: rgba(17, 19, 24, 0.65);
-  --surface: rgba(248, 246, 240, 0.96);
-  --surface-soft: rgba(17, 19, 24, 0.04);
+  --fg: #141311;
+  --accent: #925331;
+  --accent-soft: rgba(146, 83, 49, 0.16);
+  --muted: rgba(20, 19, 17, 0.56);
+  --line: rgba(20, 19, 17, 0.18);
+  --line-strong: rgba(146, 83, 49, 0.72);
+  --surface: rgba(248, 246, 240, 0.97);
+  --surface-soft: rgba(20, 19, 17, 0.035);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -379,6 +383,44 @@ body[data-mode="stilte"] #dagstaat-strook {
 .knop-gelijk .knop {
   justify-content: center;
 }
+
+.knop-accent {
+  border-color: var(--line-strong);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.knop-accent:hover, .knop-accent:focus-visible {
+  border-color: var(--accent);
+}
+
+#nalicht-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #05060a;
+  display: flex;
+  flex-direction: column;
+}
+#nalicht-overlay iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+#nalicht-sluit {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  z-index: 41;
+  background: rgba(5, 6, 10, 0.88);
+  color: #f5d68f;
+  border: 1px solid rgba(245, 214, 143, 0.48);
+  padding: 7px 14px;
+  font-size: 12px;
+  cursor: pointer;
+}
+#nalicht-sluit:hover { border-color: #f5d68f; }
 
 @media (max-width: 680px) {
   .rand .etiket { opacity: 0.65; font-size: 10px; }

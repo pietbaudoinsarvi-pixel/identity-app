@@ -687,15 +687,18 @@
     ctx.restore();
 
     const platen = [];
-    const ringCx = cw * 0.39;
+    const ringCx = cw * 0.35;
     const ringCy = ch * 0.5;
-    const ringR = Math.min(cw * 0.27, ch * 0.35);
-    const plaatR = Math.max(26, Math.min(46, ringR * 0.27));
+    const ringR = Math.min(cw * 0.25, ch * 0.36);
+    const maxNietOverlap =
+      prive.length > 1 ? ringR * Math.sin(Math.PI / prive.length) * 0.86 : 44;
+    const plaatR = Math.max(18, Math.min(42, maxNietOverlap));
 
     prive.forEach((s, i) => {
       const ang = (i / Math.max(1, prive.length)) * Math.PI * 2 - Math.PI / 2;
       platen.push({
         soort: s,
+        ang,
         x: ringCx + Math.cos(ang) * ringR,
         y: ringCy + Math.sin(ang) * ringR,
         r: plaatR,
@@ -704,12 +707,13 @@
     });
 
     muren.forEach((s, i) => {
-      const y = ch * (0.35 + (i * 0.3) / Math.max(1, muren.length));
+      const y = ch * (0.46 + (i * 0.26) / Math.max(1, muren.length));
       platen.push({
         soort: s,
+        ang: null,
         x: cw * 0.88,
         y,
-        r: plaatR,
+        r: Math.min(40, plaatR * 1.15),
         beeld: state.kosmos.domeinen?.[s.id] || state.kosmos.stille_muur,
       });
     });
@@ -756,6 +760,28 @@
         isFocus ? px : 0,
         isFocus ? py : 0
       );
+    }
+    ctx.restore();
+
+    // Rustige domeinlabels langs elke plaat (goud bij focus, gedempt krijt in rust)
+    const accent = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#f5d68f";
+    ctx.save();
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.textBaseline = "middle";
+    for (const p of platen) {
+      const isFocus = state.hoverDomein === p.soort.id;
+      ctx.fillStyle = isFocus ? accent : fg;
+      ctx.globalAlpha = isFocus ? 0.96 : 0.62;
+      if (p.ang === null) {
+        ctx.textAlign = "center";
+        ctx.fillText(p.soort.naam, p.x, p.y + p.r + 15);
+      } else {
+        const lx = p.x + Math.cos(p.ang) * (p.r + 14);
+        const ly = p.y + Math.sin(p.ang) * (p.r + 14);
+        const cosA = Math.cos(p.ang);
+        ctx.textAlign = cosA > 0.25 ? "left" : cosA < -0.25 ? "right" : "center";
+        ctx.fillText(p.soort.naam, lx, ly);
+      }
     }
     ctx.restore();
 
@@ -859,6 +885,7 @@
     elPaneelSub.textContent = sub;
     elKnopZicht.textContent = `Zicht: ${state.zicht}`;
     elPaneel.hidden = false;
+    elPaneelInhoud.scrollTop = 0;
   }
 
   async function openRichting(richting) {
@@ -923,7 +950,15 @@
       return;
     }
 
+    if (soortMeta.id === "yantra") {
+      const studioBtn = el("button", "knop knop-accent", "Open Yantra Nalicht 3D Studio (Tempels, Goden, ∞D)");
+      studioBtn.type = "button";
+      studioBtn.onclick = openYantraNalichtStudio;
+      elPaneelInhoud.appendChild(studioBtn);
+    }
+
     elPaneelInhoud.appendChild(bouwSchemaFormulier(soortMeta, null, null));
+    elPaneelInhoud.scrollTop = 0;
 
     try {
       const atomen = await api("GET", `/v1/atomen?soort=${encodeURIComponent(soortMeta.id)}&limiet=50`);
@@ -1151,6 +1186,26 @@
     zoekInp.focus();
   }
 
+  function openYantraNalichtStudio() {
+    sluitYantraNalichtStudio();
+    const wrap = el("div");
+    wrap.id = "nalicht-overlay";
+    const sluit = el("button", "", "Terug naar OpenOS (Esc)");
+    sluit.id = "nalicht-sluit";
+    sluit.type = "button";
+    sluit.onclick = sluitYantraNalichtStudio;
+    const frame = el("iframe");
+    frame.title = "Yantra Nalicht 3D Studio";
+    frame.src = "/yantra-nalicht/?studio=1&start=1";
+    wrap.append(sluit, frame);
+    document.body.appendChild(wrap);
+  }
+
+  function sluitYantraNalichtStudio() {
+    const oud = document.getElementById("nalicht-overlay");
+    if (oud) oud.remove();
+  }
+
   function lokaleDatumIso() {
     const d = new Date();
     const y = d.getFullYear();
@@ -1310,6 +1365,7 @@
           frame.src = `/v1/voorvertoning/${encodeURIComponent(res.preview_id)}`;
           uitVak.appendChild(frame);
         }
+        uitVak.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (e) {
         uitVak.appendChild(el("div", "veld-fout", e.message));
       }
@@ -1463,6 +1519,11 @@
         if (low === "spore" || low === "kaart" || low === "meerwerk") {
           elInvoer.value = "";
           openSporeBouwer();
+          return;
+        }
+        if (low === "nalicht" || low === "yantra-nalicht" || low === "studio") {
+          elInvoer.value = "";
+          openYantraNalichtStudio();
           return;
         }
         const match = state.soorten.find(
@@ -1633,7 +1694,8 @@
       return;
     }
     if (ev.key === "Escape") {
-      if (!elPaneel.hidden) sluitPaneel();
+      if (document.getElementById("nalicht-overlay")) sluitYantraNalichtStudio();
+      else if (!elPaneel.hidden) sluitPaneel();
       else zetMode(state.mode === "stilte" ? "punt" : "stilte");
       return;
     }

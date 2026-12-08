@@ -33,6 +33,7 @@ const APP_JS: &str = include_str!("../ui/app.js");
 
 const CSP_HEADER: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; form-action 'none'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 const PREVIEW_CSP_HEADER: &str = "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'";
+const YANTRA_CSP_HEADER: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 
 #[derive(Debug, Clone, Serialize)]
 struct LiveGebeurtenis {
@@ -133,6 +134,8 @@ pub fn bouw_router(state: Arc<ServerState>) -> Router {
         .route("/v1/atomen/{id}/uitbrengen", post(post_uitbrengen))
         .route("/v1/spore", post(post_spore))
         .route("/v1/voorvertoning/{id}", get(get_voorvertoning))
+        .route("/yantra-nalicht/", get(get_yantra_index))
+        .route("/yantra-nalicht/{bestand}", get(get_yantra_asset))
         .route("/v1/stop", post(post_stop))
         .route("/v1/beleid/beschermde-week", post(post_beschermde_week))
         .route("/v1/events", get(ws_events))
@@ -802,6 +805,115 @@ async fn get_voorvertoning(
     h.insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("no-store"),
+    );
+    Ok(resp)
+}
+
+async fn get_yantra_index(
+    State(state): State<Arc<ServerState>>,
+    headers: HeaderMap,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    serve_yantra_bestand(&state, &headers, "index.html")
+}
+
+async fn get_yantra_asset(
+    State(state): State<Arc<ServerState>>,
+    headers: HeaderMap,
+    AxumPath(bestand): AxumPath<String>,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    serve_yantra_bestand(&state, &headers, &bestand)
+}
+
+fn serve_yantra_bestand(
+    state: &ServerState,
+    headers: &HeaderMap,
+    bestand: &str,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    check_host(headers, state.port)?;
+    let (mime, bytes): (&'static str, &'static [u8]) = match bestand {
+        "index.html" => (
+            "text/html; charset=utf-8",
+            include_bytes!("../yantra-nalicht/index.html"),
+        ),
+        "opening-nieuw.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/opening-nieuw.js"),
+        ),
+        "yantras-kern.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/yantras-kern.js"),
+        ),
+        "versies.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/versies.js"),
+        ),
+        "sefirot-data.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/sefirot-data.js"),
+        ),
+        "legendarisch.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/legendarisch.js"),
+        ),
+        "neural-renderer.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/neural-renderer.js"),
+        ),
+        "ambient-bridge.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/ambient-bridge.js"),
+        ),
+        "camera3d.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/camera3d.js"),
+        ),
+        "geo-creatief.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/geo-creatief.js"),
+        ),
+        "geo-tempels.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/geo-tempels.js"),
+        ),
+        "geo-dimensies.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/geo-dimensies.js"),
+        ),
+        "geo-goden.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/geo-goden.js"),
+        ),
+        "geo-bloemen.js" => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../yantra-nalicht/geo-bloemen.js"),
+        ),
+        "schilderij-1280.webp" => (
+            "image/webp",
+            include_bytes!("../yantra-nalicht/schilderij-1280.webp"),
+        ),
+        "tibet_naraka_tijger.webp" => (
+            "image/webp",
+            include_bytes!("../yantra-nalicht/tibet_naraka_tijger.webp"),
+        ),
+        "tibet_mandala_vuur.webp" => (
+            "image/webp",
+            include_bytes!("../yantra-nalicht/tibet_mandala_vuur.webp"),
+        ),
+        "groeikaart.r16" => (
+            "application/octet-stream",
+            include_bytes!("../yantra-nalicht/groeikaart.r16"),
+        ),
+        _ => return Err(fout_json(StatusCode::NOT_FOUND, "Bestand niet gevonden.")),
+    };
+    let mut resp = ([(header::CONTENT_TYPE, mime)], bytes).into_response();
+    let h = resp.headers_mut();
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(YANTRA_CSP_HEADER),
+    );
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
     );
     Ok(resp)
 }
