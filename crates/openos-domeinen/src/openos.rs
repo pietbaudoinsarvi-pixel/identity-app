@@ -224,7 +224,7 @@ impl Soort for OpenOsSoort {
         };
         SoortMeta {
             id: SOORT_ID.into(),
-            naam: "OpenOS meetbank".into(),
+            naam: "Meetbank".into(),
             korte_zin: "Exacte mediaan, p95 en spreiding, met een drempel die alleen strenger kan.".into(),
             richting: Richting::Gevolg,
             klasse: KlasseNaam::Eigen,

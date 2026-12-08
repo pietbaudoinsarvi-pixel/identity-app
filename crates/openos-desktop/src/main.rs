@@ -29,30 +29,30 @@ fn standaard_datapad() -> PathBuf {
     }
     #[cfg(target_os = "windows")]
     if let Some(local) = niet_leeg_env("LOCALAPPDATA") {
-        return local.join("OpenOS").join("data");
+        return local.join("Identity").join("data");
     }
     #[cfg(target_os = "macos")]
     if let Some(home) = niet_leeg_env("HOME") {
         return home
             .join("Library")
             .join("Application Support")
-            .join("OpenOS")
+            .join("Identity")
             .join("data");
     }
     if let Some(xdg) = niet_leeg_env("XDG_DATA_HOME") {
-        return xdg.join("openos").join("data");
+        return xdg.join("identity").join("data");
     }
     if let Some(home) = niet_leeg_env("HOME") {
         return home
             .join(".local")
             .join("share")
-            .join("openos")
+            .join("identity")
             .join("data");
     }
     std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("openos-data")))
-        .unwrap_or_else(|| PathBuf::from("openos-data"))
+        .and_then(|p| p.parent().map(|d| d.join("identity-data")))
+        .unwrap_or_else(|| PathBuf::from("identity-data"))
 }
 
 fn download_map() -> PathBuf {
@@ -77,7 +77,7 @@ fn start_lokale_server(datapad: PathBuf) -> Result<u16, String> {
     registreer_alle_domeinen(&mut register);
     let opslag = Arc::new(
         OpenOSOpslag::open(&datapad, register)
-            .map_err(|e| format!("OpenOS draait mogelijk al op deze datamap ({e})."))?,
+            .map_err(|e| format!("Identity draait mogelijk al op deze datamap ({e})."))?,
     );
 
     let (tx, rx) = std::sync::mpsc::channel::<Result<u16, String>>();
@@ -128,10 +128,10 @@ fn fout_url(melding: &str) -> tauri::Url {
         .replace('<', "&lt;")
         .replace('>', "&gt;");
     let html = format!(
-        "<!doctype html><html lang=\"nl\"><head><meta charset=\"utf-8\"><title>OpenOS</title>\
-<style>html,body{{margin:0;height:100%;background:#12110f;color:#ece6dc;font-family:system-ui,sans-serif;display:grid;place-items:center;padding:24px}}\
+        "<!doctype html><html lang=\"nl\"><head><meta charset=\"utf-8\"><title>Identity</title>\
+<style>html,body{{margin:0;height:100%;background:#05060a;color:#ece6dc;font-family:system-ui,sans-serif;display:grid;place-items:center;padding:24px}}\
 main{{max-width:460px;border:1px solid #35312a;padding:24px;line-height:1.5}}h1{{font-size:18px;margin:0 0 8px}}p{{margin:0;color:#b8b0a3}}</style>\
-</head><body><main><h1>OpenOS kan nu niet openen</h1><p>{veilig}</p></main></body></html>"
+</head><body><main><h1>Identity kan nu niet openen</h1><p>{veilig}</p></main></body></html>"
     );
     let mut encoded = String::with_capacity(html.len() * 2);
     for b in html.bytes() {
@@ -165,7 +165,7 @@ fn main() {
             let dl_root = download_map();
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-                .title("OpenOS")
+                .title("Identity")
                 .inner_size(1240.0, 820.0)
                 .min_inner_size(420.0, 600.0)
                 .center()

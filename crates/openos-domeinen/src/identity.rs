@@ -313,7 +313,7 @@ impl Soort for IdentitySoort {
         };
         SoortMeta {
             id: SOORT_ID.into(),
-            naam: "Identity".into(),
+            naam: "Flow State".into(),
             korte_zin: "Een gesprek gevouwen, met open vragen en bronloze claims aangewezen.".into(),
             richting: Richting::Bron,
             klasse: KlasseNaam::Eigen,

@@ -510,7 +510,7 @@
 
   function updateFavicon(wortel) {
     if (!wortel || !elFavicon) return;
-    const svg = maakFresnelSvg(wortel, 16, "OpenOS");
+    const svg = maakFresnelSvg(wortel, 16, "Identity");
     svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     svg.setAttribute("style", "color:#ece6dc;background:#06070a");
     const serialized = new XMLSerializer().serializeToString(svg);
@@ -1190,7 +1190,7 @@
     sluitYantraNalichtStudio();
     const wrap = el("div");
     wrap.id = "nalicht-overlay";
-    const sluit = el("button", "", "Terug naar OpenOS (Esc)");
+    const sluit = el("button", "", "Terug naar Identity (Esc)");
     sluit.id = "nalicht-sluit";
     sluit.type = "button";
     sluit.onclick = sluitYantraNalichtStudio;
